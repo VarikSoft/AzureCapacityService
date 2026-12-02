@@ -27,7 +27,7 @@ An ASP.NET Core service for inspecting quota limits, current usage, and remainin
   &nbsp; · &nbsp;
   <a href="https://capacity-variksoft-dev-2026.azurewebsites.net/openapi/v1.json"><strong>OpenAPI Specification</strong></a>
   &nbsp; · &nbsp;
-  <a href="http://localhost:4200"><strong>Angular Dashboard (local)</strong></a>
+  <a href="https://capacity-variksoft-dev-2026.azurewebsites.net/"><strong>Angular Dashboard</strong></a>
 </p>
 
 </div>
@@ -67,7 +67,7 @@ flowchart LR
 
 ## 2. MVP Scope and Deployment Status
 
-The deployed application is an ASP.NET Core Web API with Swagger UI. The repository includes an **Angular frontend** under `frontend/` and a **Python reporting tool** under `python/`. The Angular frontend is currently intended for local development; it is **not deployed to Azure App Service** by the existing CD workflow.
+The deployed application is an ASP.NET Core Web API with Swagger UI. The repository includes an **Angular frontend** under `frontend/` and a **Python reporting tool** under `python/`. The CD workflow now builds Angular and includes its static assets in the .NET App Service deployment. Availability depends on a successful deployment.
 
 The current Azure deployment uses:
 
@@ -101,7 +101,7 @@ The frontend is a standalone Angular application located in [`frontend/`](fronte
 - Quota detail view fetched from the API.
 - Report preview using `POST /api/reports/preview` (calculates statistics; does not persist data).
 
-**Try the frontend locally:** [Open Angular Dashboard](http://localhost:4200) — this link works **only after you start the frontend on your own machine**. There is currently **no public frontend demo URL**; the Azure App Service deployment hosts the backend only.
+**Try the deployed frontend:** [Open Azure Capacity Dashboard](https://capacity-variksoft-dev-2026.azurewebsites.net/). **Local development:** [http://localhost:4200](http://localhost:4200) (requires running the Angular dev server). The public frontend URL is [Azure Capacity Dashboard](https://capacity-variksoft-dev-2026.azurewebsites.net/), available after successful CD deployment.
 
 To run the application, start the backend from the repository root:
 
@@ -797,7 +797,7 @@ Manual integration verification has included deploying the API, checking App Set
 
 ## Angular Dashboard and Python Reporting
 
-These components are included in the repository. The Angular frontend is not yet deployed to Azure App Service.
+These components are included in the repository. The Angular frontend is included in the Azure CD deployment pipeline; verify the latest deployment before treating the public URL as live.
 
 ### Repository layout
 
@@ -848,7 +848,7 @@ Generated reports may contain subscription-specific information; do not commit t
 
 ### CI and deployment status
 
-GitHub Actions includes a job to build the Angular application and a Python syntax check. The existing CD workflow deploys **only the .NET backend**; it does not publish the Angular dashboard or generated Python reports. Live API access still depends on Azure credentials, RBAC and subscription configuration. Live Azure integration has not been verified as part of this documentation update.
+GitHub Actions includes a job to build the Angular application and a Python syntax check. The CD workflow builds Angular, copies its static output into the .NET publish directory, and deploys both to the same Azure App Service. Python reports are not deployed. Live API access still depends on Azure credentials, RBAC and subscription configuration. Live Azure integration has not been verified as part of this documentation update.
 
 ## 19. Future Extensions
 
@@ -925,7 +925,7 @@ flowchart TB
 
 Implemented: Controllers, dependency injection, asynchronous quota retrieval, cancellation-token propagation, Azure SDK, computed available quota, centralized Azure error handling, logging, configuration via Options Pattern, default subscription and region, OpenAPI/Swagger UI, xUnit/Moq unit tests, Bicep infrastructure, managed identity/RBAC, Key Vault client/service registration, and GitHub Actions CI/CD.
 
-Not yet implemented: deployment of the Angular UI, API caller authentication, quota modification, monitoring, caching, background refresh, automated real-Azure integration tests, and a publicly exposed Key Vault verification flow.
+Not yet implemented: verification of the Angular UI deployment, API caller authentication, quota modification, monitoring, caching, background refresh, automated real-Azure integration tests, and a publicly exposed Key Vault verification flow.
 
 <div align="center">
 
