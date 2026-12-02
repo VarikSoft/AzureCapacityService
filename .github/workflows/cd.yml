@@ -98,11 +98,34 @@ jobs:
           template-file: AzureCapacityService/iac/subscription.bicep
           parameters: '{"resourceGroupName":"rg-azure-capacity-dev","appName":"capacity-variksoft-dev-2026"}'
 
+      - name: Setup Node.js for Angular
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Angular dependencies
+        working-directory: frontend
+        run: npm install
+
+      - name: Build Angular dashboard
+        working-directory: frontend
+        run: npm run build
+
       - name: Publish .NET Application
         run: |
           dotnet publish AzureCapacityService/AzureCapacityService.csproj \
             --configuration Release \
             --output ./publish
+
+      - name: Include Angular dashboard in ASP.NET Core publish output
+        shell: bash
+        run: |
+          set -euo pipefail
+          frontend_dir="frontend/dist/dashboard/browser"
+          test -f "$frontend_dir/index.html"
+          mkdir -p ./publish/wwwroot
+          cp -a "$frontend_dir/." ./publish/wwwroot/
+          test -f ./publish/wwwroot/index.html
 
       - name: Deploy to Azure App Service
         uses: azure/webapps-deploy@v3
@@ -116,3 +139,7 @@ jobs:
           curl --fail --location --retry 5 --retry-delay 10 \
             https://capacity-variksoft-dev-2026.azurewebsites.net/openapi/v1.json \
             --output /dev/null
+          curl --fail --location --retry 5 --retry-delay 10 \
+            https://capacity-variksoft-dev-2026.azurewebsites.net/ \
+            --output /tmp/dashboard.html
+          grep -q '<app-root' /tmp/dashboard.html
