@@ -64,7 +64,11 @@ app.UseSwaggerUI(options =>
 });
 
 app.UseExceptionHandler(); // This says our app to use GlobalExceptionHandler
+app.UseDefaultFiles(); // Serve Angular index.html at the site root
+app.UseStaticFiles(); // Serve compiled Angular assets from wwwroot
 app.MapControllers(); // This says, please use routes from the attributes [Route], [HttpGet] etc.
+// Only serve the SPA shell for non-API browser routes. Unknown API routes must stay 404.
+app.MapFallbackToFile("index.html");
 
 app.Run();
 
