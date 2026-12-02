@@ -2,15 +2,17 @@
 
 # Azure Capacity Service
 
-**Azure subscription quota insights, delivered through a secure .NET API.**
+**Azure quota insights with a .NET API, Angular dashboard, and Python reports.**
 
-An ASP.NET Core service for inspecting quota limits, current usage, and remaining quota across Azure subscriptions and regions.
+An ASP.NET Core service for inspecting quota limits, current usage, and remaining quota across Azure subscriptions and regions, with an Angular dashboard and a Python reporting tool in the repository.
 
 <p>
   <img src="https://img.shields.io/badge/.NET-10-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 10" />
   <img src="https://img.shields.io/badge/Azure-App_Service-0078D4?style=for-the-badge&logo=microsoftazure&logoColor=white" alt="Azure App Service" />
   <img src="https://img.shields.io/badge/Infrastructure-Bicep-2563EB?style=for-the-badge" alt="Bicep" />
   <img src="https://img.shields.io/badge/CI%2FCD-GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white" alt="GitHub Actions" />
+  <img src="https://img.shields.io/badge/Frontend-Angular-DD0031?style=for-the-badge&logo=angular&logoColor=white" alt="Angular" />
+  <img src="https://img.shields.io/badge/Reporting-Python-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python" />
 </p>
 
 <p>
@@ -63,7 +65,7 @@ flowchart LR
 
 ## 2. MVP Scope and Deployment Status
 
-The application is a single ASP.NET Core Web API, without a custom graphical frontend. Swagger UI is available for interactive testing; a dedicated UI remains a future enhancement.
+The deployed application is an ASP.NET Core Web API with Swagger UI. This PR adds an **Angular frontend** under `frontend/` and a **Python reporting tool** under `python/`. The Angular frontend is currently intended for local development; it is **not deployed to Azure App Service** by the existing CD workflow.
 
 The current Azure deployment uses:
 
@@ -90,7 +92,7 @@ The default quota endpoint has been exercised against the deployed application. 
 
 ## 3. API Contract
 
-All routes are read-only HTTP `GET` endpoints.
+Azure quota retrieval routes are read-only HTTP `GET` endpoints. The new `POST /api/reports/preview` endpoint calculates a summary from submitted quota values; it does not persist data or change Azure resources.
 
 | Endpoint | Subscription | Region | Result |
 | --- | --- | --- | --- |
@@ -98,6 +100,7 @@ All routes are read-only HTTP `GET` endpoints.
 | `GET /api/regions/{region}/quotas` | Configured default | Explicit | All quotas |
 | `GET /api/subscriptions/{subscriptionId}/regions/{region}/quotas` | Explicit | Explicit | All quotas |
 | `GET /api/subscriptions/{subscriptionId}/regions/{region}/quotas/{quotaName}` | Explicit | Explicit | Specific quota |
+| `POST /api/reports/preview` | Not applicable | Not applicable | Summary of submitted quotas (no persistence) |
 
 ### Default subscription and region
 
@@ -130,6 +133,10 @@ GET /api/subscriptions/{subscriptionId}/regions/westeurope/quotas/standardDSv5Fa
 ```
 
 The specific-quota route uses an explicit subscription and region. A short default-based route for an individual quota has **not** been implemented.
+
+### Report preview
+
+`POST /api/reports/preview` accepts `{ "quotas": [{ "name": "example", "limit": 20, "usage": 16 }] }` and returns `total`, `warningCount` (at least 80% utilized), `criticalCount` (at least 95%), and `averageUtilizationPercent`. The endpoint calculates a preview only: it is **not** a persisted write action.
 
 ### HTTP responses
 
@@ -710,7 +717,9 @@ flowchart TB
 
 - Runs on pushes to `main`, pull requests targeting `main`, and manual dispatch.
 - Restores and builds the API and test project with .NET 10.
-- Executes xUnit tests.
+- Executes xUnit unit and HTTP/Key Vault integration tests with mocked external dependencies.
+- Runs Gitleaks secret scanning and NuGet vulnerability auditing for high/critical advisories.
+- Builds the Angular frontend with Node.js and checks Python report-script syntax. The Python check does not exercise a live API or validate report contents.
 
 ### CD: `.github/workflows/cd.yml`
 
@@ -754,6 +763,62 @@ dotnet test AzureCapacityService.Tests/AzureCapacityService.Tests.csproj
 
 Manual integration verification has included deploying the API, checking App Settings, and receiving a response from the deployed `/api/quotas` endpoint. These checks do **not** establish automated integration-test coverage, Key Vault secret-read success, or authorization of public API callers.
 
+
+## Angular Dashboard and Python Reporting
+
+These components are included in the repository. The Angular frontend is not yet deployed to Azure App Service.
+
+### Repository layout
+
+| Path | Purpose |
+| --- | --- |
+| `AzureCapacityService/` | ASP.NET Core API, quota retrieval and report preview |
+| `AzureCapacityService.Tests/` | xUnit tests |
+| `frontend/` | Angular standalone dashboard |
+| `python/quota_report.py` | Python API client and reporting |
+| `docs/DASHBOARD_AND_REPORTING.md` | Setup and usage details |
+
+### Run the backend
+
+Install .NET 10 SDK and authenticate to Azure with an identity that has access to the target subscription. From the repository root:
+
+```bash
+dotnet run --project AzureCapacityService --urls http://localhost:5000
+```
+
+### Run the Angular dashboard
+
+Install Node.js 20.19+ and npm. In another terminal:
+
+```bash
+cd frontend
+npm install
+npm start
+```
+
+Open `http://localhost:4200`, enter a subscription ID and Azure region, and click **Load quotas**. The Angular development server proxies requests under `/api` to `http://localhost:5000`. Use search to filter quota families, click a row to fetch details, or click **Generate report** to POST the visible rows to the report-preview endpoint. This does **not** modify Azure quotas or store settings.
+
+### Generate reports with Python and pandas
+
+Install Python 3.10+ and run from the repository root:
+
+```bash
+python -m pip install -r python/requirements.txt
+python python/quota_report.py --api-url http://localhost:5000 --subscription YOUR_SUBSCRIPTION_ID --region swedencentral --output reports
+```
+
+The script calls the quota-list REST endpoint, calculates utilization, and writes:
+
+- `reports/quotas.csv` — quota data and utilization percentage.
+- `reports/report.html` — a readable HTML table with high-utilization count.
+- `reports/utilization.png` — a chart of the 12 most-utilized quota families, with an 80% warning line.
+
+Generated reports may contain subscription-specific information; do not commit them to a public repository. See [Dashboard and Reporting](docs/DASHBOARD_AND_REPORTING.md) for additional notes.
+
+### CI and deployment status
+
+GitHub Actions includes a job to build the Angular application and a Python syntax check. The existing CD workflow deploys **only the .NET backend**; it does not publish the Angular dashboard or generated Python reports. Live API access still depends on Azure credentials, RBAC and subscription configuration. Live Azure integration has not been verified as part of this documentation update.
+
 ## 19. Future Extensions
 
 ### API security
@@ -770,7 +835,7 @@ Explore other supported operations and providers such as `Microsoft.Network` or 
 
 ### User interface
 
-Build a dashboard for selecting subscription, region, and quota, and displaying utilization. The current repository does not contain a dedicated UI or frontend build pipeline.
+An Angular dashboard has been added under `frontend/` for subscription/region selection, quota filtering, details, utilization, and report previews. It has a CI build job but is not yet included in the deployed App Service artifact. Future work includes frontend tests, deployment, and authentication.
 
 ### Monitoring and alerts
 
@@ -800,7 +865,7 @@ Cache quota data briefly to reduce API calls. A background worker could periodic
 
 ### Key Vault verification
 
-Create a non-sensitive test secret and verify secret-read permissions through a controlled test that does not return the secret value. The service method exists, but it is not wired into an API endpoint or automated test.
+Create a non-sensitive test secret and verify secret-read permissions through a controlled test that does not return the secret value. The service method exists and has a mocked-client integration test; it is not wired into a public API endpoint or verified against a live Azure Key Vault.
 
 ### Infrastructure automation
 
@@ -829,7 +894,7 @@ flowchart TB
 
 Implemented: Controllers, dependency injection, asynchronous quota retrieval, cancellation-token propagation, Azure SDK, computed available quota, centralized Azure error handling, logging, configuration via Options Pattern, default subscription and region, OpenAPI/Swagger UI, xUnit/Moq unit tests, Bicep infrastructure, managed identity/RBAC, Key Vault client/service registration, and GitHub Actions CI/CD.
 
-Not yet implemented: custom UI, API caller authentication, quota modification, monitoring, caching, background refresh, automated real-Azure integration tests, and a wired Key Vault verification flow.
+Not yet implemented: deployment of the Angular UI, API caller authentication, quota modification, monitoring, caching, background refresh, automated real-Azure integration tests, and a publicly exposed Key Vault verification flow.
 
 <div align="center">
 
