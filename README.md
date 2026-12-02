@@ -26,6 +26,8 @@ An ASP.NET Core service for inspecting quota limits, current usage, and remainin
   <a href="https://capacity-variksoft-dev-2026.azurewebsites.net/api/quotas"><strong>Try the API</strong></a>
   &nbsp; · &nbsp;
   <a href="https://capacity-variksoft-dev-2026.azurewebsites.net/openapi/v1.json"><strong>OpenAPI Specification</strong></a>
+  &nbsp; · &nbsp;
+  <a href="http://localhost:4200"><strong>Angular Dashboard (local)</strong></a>
 </p>
 
 </div>
