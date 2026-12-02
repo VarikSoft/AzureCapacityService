@@ -1,7 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 interface Quota {name:string;displayName:string;limit:number;usage:number;available:number;unit:string}
 interface Result {subscriptionId:string;region:string;quotas:Quota[]}
 interface Report {total:number;warningCount:number;criticalCount:number;averageUtilizationPercent:number}
@@ -16,14 +16,18 @@ export class AppComponent {
  details(q:Quota){this.error='';this.http.get<Quota>('/api/subscriptions/'+encodeURIComponent(this.subscription)+'/regions/'+encodeURIComponent(this.region)+'/quotas/'+encodeURIComponent(q.name)).subscribe({next:q=>this.selected=q,error:()=>this.error='Unable to load details'});}
  generate(){
   this.error='';
-  const valid=this.visible.filter(q=>Number.isFinite(q.limit)&&Number.isFinite(q.usage)&&q.limit>0&&q.usage>=0);
-  if(!valid.length){this.report=null;this.error='No valid quota values available for a report.';return;}
-  const values=valid.map(q=>100*q.usage/q.limit);
-  this.report={
-    total:valid.length,
-    warningCount:values.filter(p=>p>=80).length,
-    criticalCount:values.filter(p=>p>=95).length,
-    averageUtilizationPercent:Math.round(values.reduce((sum,p)=>sum+p,0)/values.length*10)/10
-  };
+  this.report=null;
+  const quotas=this.visible
+    .filter(q=>Number.isFinite(q.limit)&&Number.isFinite(q.usage)&&q.limit>0&&q.usage>=0)
+    .map(q=>({name:q.name ?? null,limit:q.limit,usage:q.usage}));
+  if(!quotas.length){this.error='No valid quota values available for a report.';return;}
+  this.http.post<Report>('/api/reports/preview',{quotas}).subscribe({
+    next:result=>{this.report=result;},
+    error:(err:HttpErrorResponse)=>{
+      const message=err.error?.detail || err.error?.title || err.error?.error;
+      const validation=err.error?.errors ? Object.entries(err.error.errors).map(([field,issues])=>field+': '+String(issues)).join('; ') : '';
+      this.error='Unable to generate report (HTTP '+err.status+'). '+(validation||message||'Please retry.');
+    }
+  });
  }
 }
