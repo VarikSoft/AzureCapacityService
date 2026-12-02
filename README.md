@@ -65,7 +65,7 @@ flowchart LR
 
 ## 2. MVP Scope and Deployment Status
 
-The deployed application is an ASP.NET Core Web API with Swagger UI. This PR adds an **Angular frontend** under `frontend/` and a **Python reporting tool** under `python/`. The Angular frontend is currently intended for local development; it is **not deployed to Azure App Service** by the existing CD workflow.
+The deployed application is an ASP.NET Core Web API with Swagger UI. The repository includes an **Angular frontend** under `frontend/` and a **Python reporting tool** under `python/`. The Angular frontend is currently intended for local development; it is **not deployed to Azure App Service** by the existing CD workflow.
 
 The current Azure deployment uses:
 
@@ -89,6 +89,35 @@ Deployed application:
 - OpenAPI JSON: `https://capacity-variksoft-dev-2026.azurewebsites.net/openapi/v1.json`
 
 The default quota endpoint has been exercised against the deployed application. This is a development deployment, not a claim of production readiness.
+
+## Frontend — Angular Dashboard
+
+The frontend is a standalone Angular application located in [`frontend/`](frontend/). It consumes the ASP.NET Core REST API and provides:
+
+- Subscription and region inputs to retrieve Azure quota data.
+- Quota table with text filtering, used/limit/available values, and utilization indicators.
+- Quota detail view fetched from the API.
+- Report preview using `POST /api/reports/preview` (calculates statistics; does not persist data).
+
+**Try the frontend locally:** [Open Angular Dashboard](http://localhost:4200) — this link works **only after you start the frontend on your own machine**. There is currently **no public frontend demo URL**; the Azure App Service deployment hosts the backend only.
+
+To run the application, start the backend from the repository root:
+
+```bash
+dotnet run --project AzureCapacityService --urls http://localhost:5000
+```
+
+Then, in a separate terminal (Node.js 20.19+ and npm required):
+
+```bash
+cd frontend
+npm install
+npm start
+```
+
+Open [http://localhost:4200](http://localhost:4200), enter your Azure subscription ID and region (for example `swedencentral`), and select **Load quotas**. The Angular development server proxies `/api` requests to `http://localhost:5000`; the backend requires suitable Azure credentials and permissions.
+
+**Frontend verification:** [GitHub Actions — CI runs](https://github.com/VarikSoft/AzureCapacityService/actions/workflows/ci.yml) includes an Angular build check. This verifies compilation, **not** browser end-to-end behavior. Source and additional instructions: [Dashboard and Reporting](docs/DASHBOARD_AND_REPORTING.md).
 
 ## 3. API Contract
 
