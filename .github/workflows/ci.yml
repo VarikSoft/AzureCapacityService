@@ -68,3 +68,29 @@ jobs:
           name: dotnet-test-results
           path: AzureCapacityService.Tests/TestResults/*.trx
           if-no-files-found: ignore
+
+  frontend-build:
+    name: Build Angular dashboard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Angular dependencies
+        working-directory: frontend
+        run: npm install
+      - name: Build dashboard
+        working-directory: frontend
+        run: npm run build
+
+  python-report-check:
+    name: Check Python report script
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check Python syntax
+        run: python -m py_compile python/quota_report.py
