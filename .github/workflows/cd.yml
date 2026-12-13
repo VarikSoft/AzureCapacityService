@@ -128,6 +128,8 @@ jobs:
           uv python install 3.12
           python_exe="$(find "$UV_PYTHON_INSTALL_DIR" -type f -path '*/bin/python3.12' -print -quit)"
           test -n "$python_exe"
+          uv venv --python "$python_exe" ./publish/python-runtime/venv
+          python_exe="$PWD/publish/python-runtime/venv/bin/python"
           uv pip install --python "$python_exe" -r python/requirements.txt
           "$python_exe" -c 'import pandas, matplotlib, reportlab; print("Python ready")'
           printf '{"quotas":[{"name":"cores","displayName":"Cores","limit":10,"usage":9}]}' | "$python_exe" python/web_report.py --format pdf > /tmp/azure-report.pdf
