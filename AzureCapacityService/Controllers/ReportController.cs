@@ -35,7 +35,12 @@ public sealed class ReportController : ControllerBase
         if (request.Quotas is null || request.Quotas.Count > 10000)
             return BadRequest(new { error = "Quotas must contain at most 10000 items." });
 
-        var python = _configuration["Reports:PythonExecutable"] ?? "python3";
+        var runtimeRoot = Path.Combine(_environment.ContentRootPath, "python-runtime");
+        var bundledPython = Directory.Exists(runtimeRoot)
+            ? Directory.EnumerateFiles(runtimeRoot, "python3.12", SearchOption.AllDirectories)
+                .FirstOrDefault(path => path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
+            : null;
+        var python = _configuration["Reports:PythonExecutable"] ?? bundledPython ?? "python3";
         var script = Path.Combine(_environment.ContentRootPath, "python", "web_report.py");
         if (!System.IO.File.Exists(script))
             return StatusCode(503, new { error = "Python reporting script is not deployed." });
