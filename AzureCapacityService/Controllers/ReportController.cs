@@ -49,6 +49,9 @@ public sealed class ReportController : ControllerBase
             UseShellExecute = false,
             CreateNoWindow = true
         };
+        var packages = Path.Combine(_environment.ContentRootPath, "python_packages");
+        if (Directory.Exists(packages))
+            process.StartInfo.Environment["PYTHONPATH"] = packages;
         process.StartInfo.ArgumentList.Add(script);
         process.StartInfo.ArgumentList.Add("--format");
         process.StartInfo.ArgumentList.Add(format);
