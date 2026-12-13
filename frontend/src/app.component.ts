@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, ElementRef, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -8,6 +8,9 @@ interface Result {subscriptionId:string;region:string;quotas:Quota[]}
 @Component({selector:'app-root',standalone:true,imports:[CommonModule,FormsModule],templateUrl:'./app.component.html'})
 export class AppComponent {
  private http=inject(HttpClient);
+ @ViewChild('reportSection') set reportSection(element:ElementRef<HTMLElement>|undefined){
+  if(element && this.report) element.nativeElement.scrollIntoView({behavior:'smooth',block:'start'});
+ }
  subscription='';region='swedencentral';filter='';quotas:Quota[]=[];selected:Quota|null=null;error='';loading=false;report:Report|null=null;reportLoading=false;pdfLoading=false;
  get visible(){return this.quotas.filter(q=>(q.name+' '+q.displayName).toLowerCase().includes(this.filter.toLowerCase()));}
  get warnings(){return this.quotas.filter(q=>q.limit>0&&q.usage/q.limit>=0.8).length;}
