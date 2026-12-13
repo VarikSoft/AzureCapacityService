@@ -117,14 +117,22 @@ jobs:
             --configuration Release \
             --output ./publish
 
-      - name: Setup Python for report generation
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
+      - name: Install uv for portable Python
+        uses: astral-sh/setup-uv@v6
 
-      - name: Bundle Python report dependencies
+      - name: Bundle Python runtime and report dependencies
+        shell: bash
         run: |
-          python -m pip install -r python/requirements.txt --target ./publish/python_packages
+          set -euo pipefail
+          export UV_PYTHON_INSTALL_DIR="$PWD/publish/python-runtime"
+          uv python install 3.12
+          python_exe="$(find "$UV_PYTHON_INSTALL_DIR" -type f -path '*/bin/python3.12' -print -quit)"
+          test -n "$python_exe"
+          uv pip install --python "$python_exe" -r python/requirements.txt
+          "$python_exe" -c 'import pandas, matplotlib, reportlab; print("Python ready")'
+          printf '{"quotas":[{"name":"cores","displayName":"Cores","limit":10,"usage":9}]}' | "$python_exe" python/web_report.py --format pdf > /tmp/azure-report.pdf
+          test "$(head -c 4 /tmp/azure-report.pdf)" = '%PDF'
+          test -f publish/python/web_report.py
 
       - name: Include Angular dashboard in ASP.NET Core publish output
         shell: bash
