@@ -1,33 +1,84 @@
+using System.Diagnostics;
+using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AzureCapacityService.Controllers;
 
-public sealed record QuotaReportInput(string? Name, decimal? Limit, decimal? Usage);
-public sealed record QuotaReportRequest(List<QuotaReportInput>? Quotas);
+public sealed record QuotaReportInput(string? Name, decimal? Limit, decimal? Usage, string? DisplayName = null);
+public sealed record QuotaReportRequest(List<QuotaReportInput>? Quotas, string? SubscriptionId = null, string? Region = null);
 public sealed record QuotaReportSummary(int Total, int WarningCount, int CriticalCount, decimal AverageUtilizationPercent);
 
 [ApiController]
 [Route("api/reports")]
 public sealed class ReportController : ControllerBase
 {
+    private readonly IConfiguration _configuration;
+    private readonly IWebHostEnvironment _environment;
+
+    public ReportController(IConfiguration configuration, IWebHostEnvironment environment)
+    {
+        _configuration = configuration;
+        _environment = environment;
+    }
+
     [HttpPost("preview")]
-    [ProducesResponseType(typeof(QuotaReportSummary), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public ActionResult<QuotaReportSummary> Preview([FromBody] QuotaReportRequest request)
+    public Task<IActionResult> Preview([FromBody] QuotaReportRequest request, CancellationToken token) =>
+        Generate(request, "preview", token);
+
+    [HttpPost("pdf")]
+    public Task<IActionResult> Pdf([FromBody] QuotaReportRequest request, CancellationToken token) =>
+        Generate(request, "pdf", token);
+
+    private async Task<IActionResult> Generate(QuotaReportRequest request, string format, CancellationToken token)
     {
         if (request.Quotas is null || request.Quotas.Count > 10000)
             return BadRequest(new { error = "Quotas must contain at most 10000 items." });
 
-        // Some Azure quota families have unknown or zero limits. Ignore these in percentages.
-        var percentages = request.Quotas
-            .Where(q => q is not null && q.Limit is > 0 && q.Usage is >= 0)
-            .Select(q => 100m * q.Usage!.Value / q.Limit!.Value)
-            .ToArray();
+        var python = _configuration["Reports:PythonExecutable"] ?? "python3";
+        var script = Path.Combine(_environment.ContentRootPath, "python", "web_report.py");
+        if (!System.IO.File.Exists(script))
+            return StatusCode(503, new { error = "Python reporting script is not deployed." });
 
-        return Ok(new QuotaReportSummary(
-            percentages.Length,
-            percentages.Count(p => p >= 80m),
-            percentages.Count(p => p >= 95m),
-            percentages.Length == 0 ? 0m : Math.Round(percentages.Average(), 1)));
+        using var process = new Process();
+        process.StartInfo = new ProcessStartInfo(python)
+        {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        process.StartInfo.ArgumentList.Add(script);
+        process.StartInfo.ArgumentList.Add("--format");
+        process.StartInfo.ArgumentList.Add(format);
+        try
+        {
+            process.Start();
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+            timeout.CancelAfter(TimeSpan.FromSeconds(60));
+            var stderrTask = process.StandardError.ReadToEndAsync(timeout.Token);
+            var output = new MemoryStream();
+            var outputTask = process.StandardOutput.BaseStream.CopyToAsync(output, timeout.Token);
+            await process.StandardInput.WriteAsync(JsonSerializer.Serialize(request, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+            process.StandardInput.Close();
+            await Task.WhenAll(outputTask, process.WaitForExitAsync(timeout.Token));
+            var stderr = await stderrTask;
+            if (process.ExitCode != 0)
+                return StatusCode(502, new { error = "Python report generation failed.", detail = stderr[..Math.Min(stderr.Length, 500)] });
+            if (format == "pdf")
+                return File(output.ToArray(), "application/pdf", "azure-capacity-report.pdf");
+            var summary = JsonSerializer.Deserialize<QuotaReportSummary>(output.ToArray(), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            return Ok(summary);
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return StatusCode(503, new { error = "Python runtime is not installed on the API host." });
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested)
+        {
+            if (!process.HasExited) process.Kill(true);
+            return StatusCode(504, new { error = "Python report generation timed out." });
+        }
     }
 }
