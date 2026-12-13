@@ -1,48 +1,43 @@
 using AzureCapacityService.Controllers;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
+using Moq;
 
 namespace AzureCapacityService.Tests;
 
 public class ReportControllerTests
 {
-    [Fact]
-    public void Preview_ReturnsSummary_ForValidQuotaValues()
+    private static ReportController CreateController(string contentRoot)
     {
-        var controller = new ReportController();
-        var request = new QuotaReportRequest(new List<QuotaReportInput>
-        {
-            new("cores", 10m, 8m),
-            new("storage", 20m, 19m),
-            new("unknown", 0m, 0m),
-            new(null, null, null)
-        });
-
-        var result = controller.Preview(request);
-        var ok = Assert.IsType<OkObjectResult>(result.Result);
-        var summary = Assert.IsType<QuotaReportSummary>(ok.Value);
-
-        Assert.Equal(2, summary.Total);
-        Assert.Equal(2, summary.WarningCount);
-        Assert.Equal(1, summary.CriticalCount);
-        Assert.Equal(87.5m, summary.AverageUtilizationPercent);
+        var env = new Mock<IWebHostEnvironment>();
+        env.SetupGet(x => x.ContentRootPath).Returns(contentRoot);
+        return new ReportController(new ConfigurationBuilder().Build(), env.Object);
     }
 
     [Fact]
-    public void Preview_ReturnsEmptySummary_WhenNoUsableQuotas()
+    public async Task Preview_RejectsMissingQuotas()
     {
-        var result = new ReportController().Preview(
-            new QuotaReportRequest(new List<QuotaReportInput> { new("unknown", 0, 0) }));
-
-        var ok = Assert.IsType<OkObjectResult>(result.Result);
-        var summary = Assert.IsType<QuotaReportSummary>(ok.Value);
-        Assert.Equal(0, summary.Total);
-        Assert.Equal(0m, summary.AverageUtilizationPercent);
+        var result = await CreateController(Path.GetTempPath()).Preview(
+            new QuotaReportRequest(null), CancellationToken.None);
+        Assert.IsType<BadRequestObjectResult>(result);
     }
 
     [Fact]
-    public void Preview_RejectsMissingQuotas()
+    public async Task Pdf_RejectsOversizedRequest()
     {
-        var result = new ReportController().Preview(new QuotaReportRequest(null));
-        Assert.IsType<BadRequestObjectResult>(result.Result);
+        var quotas = Enumerable.Repeat(new QuotaReportInput("x", 10, 5), 10001).ToList();
+        var result = await CreateController(Path.GetTempPath()).Pdf(
+            new QuotaReportRequest(quotas), CancellationToken.None);
+        Assert.IsType<BadRequestObjectResult>(result);
+    }
+
+    [Fact]
+    public async Task Preview_ReportsMissingPythonScript()
+    {
+        var result = await CreateController(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()))
+            .Preview(new QuotaReportRequest(new List<QuotaReportInput>()), CancellationToken.None);
+        var status = Assert.IsType<ObjectResult>(result);
+        Assert.Equal(503, status.StatusCode);
     }
 }
