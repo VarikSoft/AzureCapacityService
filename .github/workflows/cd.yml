@@ -117,6 +117,15 @@ jobs:
             --configuration Release \
             --output ./publish
 
+      - name: Setup Python for report generation
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Bundle Python report dependencies
+        run: |
+          python -m pip install -r python/requirements.txt --target ./publish/python_packages
+
       - name: Include Angular dashboard in ASP.NET Core publish output
         shell: bash
         run: |
