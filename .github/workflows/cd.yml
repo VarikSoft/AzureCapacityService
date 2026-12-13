@@ -132,7 +132,7 @@ jobs:
           python_exe="$PWD/publish/python-runtime/venv/bin/python"
           # Replace uv's venv links with paths relative to the deployed runtime.
           # The installed interpreter directory includes a patch version (e.g. 3.12.16).
-          interpreter_relative="$(realpath --relative-to="$PWD/publish/python-runtime/venv/bin" "$(realpath "$UV_PYTHON_INSTALL_DIR"/cpython-*/bin/python3.12)")"
+          interpreter_relative="$(realpath --relative-to="$PWD/publish/python-runtime/venv/bin" "$python_exe")"
           ln -sfn "$interpreter_relative" ./publish/python-runtime/venv/bin/python
           ln -sfn "$interpreter_relative" ./publish/python-runtime/venv/bin/python3
           ln -sfn "$interpreter_relative" ./publish/python-runtime/venv/bin/python3.12
