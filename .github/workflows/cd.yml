@@ -128,18 +128,16 @@ jobs:
           uv python install 3.12
           python_exe="$(find "$UV_PYTHON_INSTALL_DIR" -type f -path '*/bin/python3.12' -print -quit)"
           test -n "$python_exe"
-          uv venv --python "$python_exe" ./publish/python-runtime/venv
-          python_exe="$PWD/publish/python-runtime/venv/bin/python"
-          # Replace uv's venv links with paths relative to the deployed runtime.
-          # The installed interpreter directory includes a patch version (e.g. 3.12.16).
-          interpreter_relative="$(realpath --relative-to="$PWD/publish/python-runtime/venv/bin" "$python_exe")"
-          ln -sfn "$interpreter_relative" ./publish/python-runtime/venv/bin/python
-          ln -sfn "$interpreter_relative" ./publish/python-runtime/venv/bin/python3
-          ln -sfn "$interpreter_relative" ./publish/python-runtime/venv/bin/python3.12
-          uv pip install --python "$python_exe" -r python/requirements.txt
+          # Install dependencies into a portable directory, avoiding non-relocatable venv links.
+          uv pip install --target ./publish/python_packages --python-version 3.12 -r python/requirements.txt
+          export PYTHONPATH="$PWD/publish/python_packages"
           "$python_exe" -c 'import pandas, matplotlib, reportlab; print("Python ready")'
           printf '{"quotas":[{"name":"cores","displayName":"Cores","limit":10,"usage":9}]}' | "$python_exe" python/web_report.py --format pdf > /tmp/azure-report.pdf
           test "$(head -c 4 /tmp/azure-report.pdf)" = '%PDF'
+          # Test the interpreter after moving the whole deployable bundle.
+          cp -a publish /tmp/capacity-publish-relocation
+          moved_python="$(find /tmp/capacity-publish-relocation/python-runtime -type f -path '*/bin/python3.12' -print -quit)"
+          PYTHONPATH=/tmp/capacity-publish-relocation/python_packages "$moved_python" -c 'import pandas, matplotlib, reportlab; print("Relocated Python ready")'
           test -f publish/python/web_report.py
 
       - name: Include Angular dashboard in ASP.NET Core publish output
