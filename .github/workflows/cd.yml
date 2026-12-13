@@ -130,6 +130,12 @@ jobs:
           test -n "$python_exe"
           uv venv --python "$python_exe" ./publish/python-runtime/venv
           python_exe="$PWD/publish/python-runtime/venv/bin/python"
+          # Replace uv's venv links with paths relative to the deployed runtime.
+          # The installed interpreter directory includes a patch version (e.g. 3.12.16).
+          interpreter_relative="$(realpath --relative-to="$PWD/publish/python-runtime/venv/bin" "$(realpath "$UV_PYTHON_INSTALL_DIR"/cpython-*/bin/python3.12)")"
+          ln -sfn "$interpreter_relative" ./publish/python-runtime/venv/bin/python
+          ln -sfn "$interpreter_relative" ./publish/python-runtime/venv/bin/python3
+          ln -sfn "$interpreter_relative" ./publish/python-runtime/venv/bin/python3.12
           uv pip install --python "$python_exe" -r python/requirements.txt
           "$python_exe" -c 'import pandas, matplotlib, reportlab; print("Python ready")'
           printf '{"quotas":[{"name":"cores","displayName":"Cores","limit":10,"usage":9}]}' | "$python_exe" python/web_report.py --format pdf > /tmp/azure-report.pdf
