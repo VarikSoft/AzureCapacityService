@@ -110,3 +110,24 @@ jobs:
           printf '%s' "$sample" | python python/web_report.py --format preview | grep -q '"criticalCount": 1'
           printf '%s' "$sample" | python python/web_report.py --format pdf > /tmp/azure-demo-report.pdf
           test "$(head -c 4 /tmp/azure-demo-report.pdf)" = '%PDF'
+
+      - name: Validate Python web charts and PDF generation
+        shell: bash
+        run: |
+          echo '{"isDemo":true,"quotas":[{"name":"Critical","limit":200,"usage":196},{"name":"Warning","limit":100,"usage":85},{"name":"Healthy","limit":100,"usage":20}]}' | python python/web_report.py --format preview > /tmp/azure-charts.json
+          python - <<'PY'
+          import base64
+          import json
+          import xml.etree.ElementTree as ET
+          report = json.load(open("/tmp/azure-charts.json", encoding="utf-8"))
+          assert report["total"] == 3, report
+          assert report["warningCount"] == 2, report
+          assert report["criticalCount"] == 1, report
+          for key in ("chartSvgBase64", "riskSvgBase64"):
+              chart = base64.b64decode(report[key], validate=True)
+              root = ET.fromstring(chart)
+              assert root.tag.endswith("svg"), key
+          print("Python-generated SVG charts validated")
+          PY
+          test "$(wc -c </tmp/azure-demo-report.pdf)" -gt 10000
+
