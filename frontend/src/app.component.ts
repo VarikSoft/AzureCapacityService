@@ -142,7 +142,7 @@ export class AppComponent {
     this.clearReport();
     this.loading = false;
     this.error = '';
-    this.selected = null;
+
     this.filter = '';
     this.isDemo = true;
     // Preserve the real subscription entered in the form for switching back.
