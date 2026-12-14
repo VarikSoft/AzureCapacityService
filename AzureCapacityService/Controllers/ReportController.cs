@@ -7,7 +7,7 @@ namespace AzureCapacityService.Controllers;
 
 public sealed record QuotaReportInput(string? Name, decimal? Limit, decimal? Usage, string? DisplayName = null);
 public sealed record QuotaReportRequest(List<QuotaReportInput>? Quotas, string? SubscriptionId = null, string? Region = null, bool IsDemo = false);
-public sealed record QuotaReportSummary(int Total, int WarningCount, int CriticalCount, decimal AverageUtilizationPercent);
+public sealed record QuotaReportSummary(int Total, int WarningCount, int CriticalCount, decimal AverageUtilizationPercent, string? ChartSvgBase64 = null, string? RiskSvgBase64 = null);
 
 [ApiController]
 [Route("api/reports")]
