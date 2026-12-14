@@ -41,6 +41,21 @@ public sealed class ReportController : ControllerBase
                 .FirstOrDefault(path => path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
             : null;
         var python = _configuration["Reports:PythonExecutable"] ?? bundledPython ?? "python3";
+        // Azure Zip Deploy can strip executable permissions from bundled native binaries.
+        // Prepare the deployed interpreter before attempting to start it.
+        if (bundledPython is not null && python == bundledPython && OperatingSystem.IsLinux())
+        {
+            try
+            {
+                var mode = System.IO.File.GetUnixFileMode(bundledPython);
+                System.IO.File.SetUnixFileMode(bundledPython,
+                    mode | UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return StatusCode(503, new { error = "Bundled Python cannot be made executable.", detail = ex.Message });
+            }
+        }
         var script = Path.Combine(_environment.ContentRootPath, "python", "web_report.py");
         if (!System.IO.File.Exists(script))
             return StatusCode(503, new { error = "Python reporting script is not deployed." });
@@ -79,9 +94,9 @@ public sealed class ReportController : ControllerBase
             var summary = JsonSerializer.Deserialize<QuotaReportSummary>(output.ToArray(), new JsonSerializerOptions(JsonSerializerDefaults.Web));
             return Ok(summary);
         }
-        catch (System.ComponentModel.Win32Exception)
+        catch (System.ComponentModel.Win32Exception ex)
         {
-            return StatusCode(503, new { error = "Python runtime is not installed on the API host." });
+            return StatusCode(503, new { error = "Python process could not start.", detail = ex.Message, executable = python });
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
