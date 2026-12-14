@@ -36,9 +36,11 @@ public sealed class ReportController : ControllerBase
             return BadRequest(new { error = "Quotas must contain at most 10000 items." });
 
         var runtimeRoot = Path.Combine(_environment.ContentRootPath, "python-runtime");
+        // Select the real CPython binary, never a venv shim or symlink.
         var bundledPython = Directory.Exists(runtimeRoot)
-            ? Directory.EnumerateFiles(runtimeRoot, "python3.12", SearchOption.AllDirectories)
-                .FirstOrDefault(path => path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
+            ? Directory.EnumerateDirectories(runtimeRoot, "cpython-*", SearchOption.TopDirectoryOnly)
+                .Select(dir => Path.Combine(dir, "bin", "python3.12"))
+                .FirstOrDefault(System.IO.File.Exists)
             : null;
         var python = _configuration["Reports:PythonExecutable"] ?? bundledPython ?? "python3";
         var runtimeDiagnostics = new
