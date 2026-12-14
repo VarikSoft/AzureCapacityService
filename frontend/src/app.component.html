@@ -8,7 +8,9 @@
   </header>
 
   <!-- Successful reports appear near the top and automatically scroll into view. -->
-  <section class="panel report-panel" *ngIf="report" #reportSection id="capacity-report" tabindex="-1" aria-live="polite">
+  <section class="panel report-panel" *ngIf="report || reportLoading" #reportSection id="capacity-report" tabindex="-1" aria-live="polite">
+    <div *ngIf="report; else reportPending">
+
     <div class="report-heading">
       <div>
         <p class="eyebrow">PYTHON GENERATED REPORT</p>
@@ -64,6 +66,13 @@
         below to preview the chart with non-zero values.
       </p>
     </div>
+    </div>
+    <ng-template #reportPending>
+      <p class="eyebrow">PYTHON GENERATED REPORT</p>
+      <h2 class="pending-title">Generating capacity report…</h2>
+      <p class="pending-description">Processing your quota statistics with Python on the Azure server.</p>
+      <div class="pending-progress" role="status" aria-label="Generating report"><span></span></div>
+    </ng-template>
   </section>
 
   <section class="panel controls">
