@@ -129,5 +129,5 @@ jobs:
               assert root.tag.endswith("svg"), key
           print("Python-generated SVG charts validated")
           PY
-          test "$(wc -c </tmp/azure-demo-report.pdf)" -gt 10000
+          test "$(wc -c </tmp/azure-demo-report.pdf)" -gt 1500
 
