@@ -35,7 +35,7 @@
       <div class="chart-heading">
         <div>
           <h3>Quota utilization</h3>
-          <p>Top {{reportChart.length}} quota families by utilization · Used / limit</p>
+          <p>Top {{report.total > 10 ? 10 : report.total}} quota families by utilization · Used / limit</p>
         </div>
         <div class="chart-legend">
           <span><i class="legend-dot normal"></i>Below 80%</span>
@@ -54,7 +54,7 @@
         <img *ngIf="riskChartUrl" class="python-chart risk-chart" [src]="riskChartUrl"
              alt="Python-generated chart of healthy, warning and critical quota family counts." />
       </div>
-      <p class="chart-empty" *ngIf="reportChart.length && report.averageUtilizationPercent === 0 && !reportContext.isDemo">
+      <p class="chart-empty" *ngIf="report.total > 0 && report.averageUtilizationPercent === 0 && !reportContext.isDemo">
         All displayed quotas are currently at 0% utilization. Use <strong>Load demo data</strong>
         below to preview the chart with non-zero values.
       </p>
