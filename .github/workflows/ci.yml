@@ -102,3 +102,11 @@ jobs:
           echo '{"quotas":[{"name":"cores","displayName":"Cores","limit":10,"usage":9}]}' | python python/web_report.py --format preview | grep -q '"warningCount": 1'
           echo '{"quotas":[{"name":"cores","displayName":"Cores","limit":10,"usage":9}]}' | python python/web_report.py --format pdf > /tmp/azure-report.pdf
           test "$(head -c 4 /tmp/azure-report.pdf)" = '%PDF'
+
+      - name: Smoke test demo data through Python report
+        shell: bash
+        run: |
+          sample='{"isDemo":true,"subscriptionId":"DEMO-SUBSCRIPTION","region":"swedencentral","quotas":[{"name":"cores","displayName":"Total Regional vCPUs","limit":200,"usage":196},{"name":"ds","displayName":"DSv5 vCPUs","limit":80,"usage":74},{"name":"bs","displayName":"BS vCPUs","limit":100,"usage":10}]}'
+          printf '%s' "$sample" | python python/web_report.py --format preview | grep -q '"criticalCount": 1'
+          printf '%s' "$sample" | python python/web_report.py --format pdf > /tmp/azure-demo-report.pdf
+          test "$(head -c 4 /tmp/azure-demo-report.pdf)" = '%PDF'
