@@ -64,6 +64,23 @@ app.UseSwaggerUI(options =>
 });
 
 app.UseExceptionHandler(); // This says our app to use GlobalExceptionHandler
+// Never cache the SPA shell; its hashed JS/CSS references change on each deployment.
+// Azure/edge/browser caches may otherwise keep the old dashboard after a successful CD.
+app.Use(async (context, next) =>
+{
+    context.Response.OnStarting(() =>
+    {
+        if (context.Response.ContentType?.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            context.Response.Headers.CacheControl = "no-store, no-cache, must-revalidate";
+            context.Response.Headers.Pragma = "no-cache";
+            context.Response.Headers.Expires = "0";
+        }
+        return Task.CompletedTask;
+    });
+    await next();
+});
+
 app.UseDefaultFiles(); // Serve Angular index.html at the site root
 app.UseStaticFiles(); // Serve compiled Angular assets from wwwroot
 app.MapControllers(); // This says, please use routes from the attributes [Route], [HttpGet] etc.
