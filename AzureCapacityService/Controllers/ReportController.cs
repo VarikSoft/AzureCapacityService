@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace AzureCapacityService.Controllers;
 
 public sealed record QuotaReportInput(string? Name, decimal? Limit, decimal? Usage, string? DisplayName = null);
-public sealed record QuotaReportRequest(List<QuotaReportInput>? Quotas, string? SubscriptionId = null, string? Region = null);
+public sealed record QuotaReportRequest(List<QuotaReportInput>? Quotas, string? SubscriptionId = null, string? Region = null, bool IsDemo = false);
 public sealed record QuotaReportSummary(int Total, int WarningCount, int CriticalCount, decimal AverageUtilizationPercent);
 
 [ApiController]
