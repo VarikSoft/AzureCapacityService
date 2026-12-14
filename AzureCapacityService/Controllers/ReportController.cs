@@ -41,6 +41,18 @@ public sealed class ReportController : ControllerBase
                 .FirstOrDefault(path => path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
             : null;
         var python = _configuration["Reports:PythonExecutable"] ?? bundledPython ?? "python3";
+        var runtimeDiagnostics = new
+        {
+            contentRoot = _environment.ContentRootPath,
+            runtimeDirectoryExists = Directory.Exists(runtimeRoot),
+            detectedPython = bundledPython,
+            configuredPython = _configuration["Reports:PythonExecutable"],
+            executable = python,
+            executableExists = System.IO.File.Exists(python),
+            runtimeEntries = Directory.Exists(runtimeRoot)
+                ? Directory.EnumerateFileSystemEntries(runtimeRoot).Select(Path.GetFileName).Take(12).ToArray()
+                : Array.Empty<string>()
+        };
         // Azure Zip Deploy can strip executable permissions from bundled native binaries.
         // Prepare the deployed interpreter before attempting to start it.
         if (bundledPython is not null && python == bundledPython && OperatingSystem.IsLinux())
@@ -96,7 +108,13 @@ public sealed class ReportController : ControllerBase
         }
         catch (System.ComponentModel.Win32Exception ex)
         {
-            return StatusCode(503, new { error = "Python process could not start.", detail = ex.Message, executable = python });
+            return StatusCode(503, new
+            {
+                error = "Python process could not start.",
+                detail = ex.Message,
+                nativeErrorCode = ex.NativeErrorCode,
+                runtime = runtimeDiagnostics
+            });
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
