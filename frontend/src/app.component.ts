@@ -135,8 +135,7 @@ export class AppComponent {
     this.selected = null;
     this.filter = '';
     this.isDemo = true;
-    this.subscription = 'DEMO-SUBSCRIPTION';
-    this.region = 'swedencentral';
+    // Preserve the real subscription entered in the form for switching back.
 
     const examples: Array<[string, string, number, number]> = [
       ['cores', 'Total Regional vCPUs', 200, 196],
@@ -194,7 +193,7 @@ export class AppComponent {
     if (!rows.length || this.reportLoading) return;
 
     const context: ReportContext = {
-      subscription: this.subscription,
+      subscription: this.isDemo ? 'DEMO-SUBSCRIPTION' : this.subscription,
       region: this.region,
       isDemo: this.isDemo
     };
@@ -234,7 +233,7 @@ export class AppComponent {
     // Keep the PDF consistent with the currently displayed preview even after filtering.
     const rows = this.report ? this.reportQuotas : this.visible;
     const context = this.report ? this.reportContext : {
-      subscription: this.subscription,
+      subscription: this.isDemo ? 'DEMO-SUBSCRIPTION' : this.subscription,
       region: this.region,
       isDemo: this.isDemo
     };
