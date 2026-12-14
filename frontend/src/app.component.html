@@ -76,7 +76,6 @@
     <label>Region<input [(ngModel)]="region" placeholder="Azure region"></label>
     <button (click)="load()" [disabled]="loading">{{loading ? 'Loading…' : 'Load quotas'}}</button>
     <button class="secondary" (click)="loadDemo()">Load demo data</button>
-    <p class="controls-help">Demo mode is for charts and PDF testing; no Azure API request is made.</p>
   </section>
 
   <p class="error" id="dashboard-error" *ngIf="error" role="alert">{{error}}</p>
