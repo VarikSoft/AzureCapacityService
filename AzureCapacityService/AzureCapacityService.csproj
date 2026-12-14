@@ -15,7 +15,7 @@
     </ItemGroup>
 
     <ItemGroup>
-      <Content Include="../python/web_report.py" Link="python/web_report.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+      <Content Include="../python/web_report.py" Link="python/web_report.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
     </ItemGroup>
 
 </Project>
