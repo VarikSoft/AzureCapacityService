@@ -6,17 +6,10 @@ import sys
 from datetime import datetime, timezone
 from xml.sax.saxutils import escape
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-import pandas as pd
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import getSampleStyleSheet
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image
-
 
 def analyze(quotas):
+    # PDF generation only: defer heavyweight pandas import until explicitly needed.
+    import pandas as pd
     df = pd.DataFrame(quotas)
     if df.empty:
         df = pd.DataFrame(columns=["name", "displayName", "limit", "usage"])
@@ -37,7 +30,39 @@ def analyze(quotas):
     return df, summary
 
 
+def summarize_preview(quotas):
+    """Fast pure-Python summary: avoid pandas/matplotlib/ReportLab on the preview path."""
+    utilization = []
+    for quota in quotas:
+        if not isinstance(quota, dict):
+            continue
+        try:
+            limit = float(quota.get("limit"))
+            usage = float(quota.get("usage"))
+        except (ValueError, TypeError, OverflowError):
+            continue
+        if not (0 < limit < float("inf") and 0 <= usage < float("inf")):
+            continue
+        utilization.append(round(usage / limit * 100, 1))
+    return {
+        "total": len(utilization),
+        "warningCount": sum(p >= 80 for p in utilization),
+        "criticalCount": sum(p >= 95 for p in utilization),
+        "averageUtilizationPercent": round(sum(utilization) / len(utilization), 1) if utilization else 0
+    }
+
+
 def make_pdf(df, summary, payload):
+    # These imports are needed only when downloading PDF, not on Generate report.
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import pandas as pd
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image
+
     stream = io.BytesIO()
     doc = SimpleDocTemplate(stream, pagesize=A4, leftMargin=36, rightMargin=36)
     styles = getSampleStyleSheet()
@@ -99,11 +124,11 @@ def main():
         quotas = payload.get("quotas")
         if not isinstance(quotas, list) or len(quotas) > 10000:
             raise ValueError("quotas must be an array of at most 10000 items")
-        df, summary = analyze(quotas)
         if args.format == "pdf":
+            df, summary = analyze(quotas)
             sys.stdout.buffer.write(make_pdf(df, summary, payload))
         else:
-            print(json.dumps(summary))
+            print(json.dumps(summarize_preview(quotas)))
         return 0
     except (ValueError, TypeError, KeyError, OSError) as exc:
         print(str(exc), file=sys.stderr)
