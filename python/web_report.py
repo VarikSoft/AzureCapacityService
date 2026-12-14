@@ -42,7 +42,7 @@ def make_pdf(df, summary, payload):
     doc = SimpleDocTemplate(stream, pagesize=A4, leftMargin=36, rightMargin=36)
     styles = getSampleStyleSheet()
     story = [
-        Paragraph("Azure Capacity Report", styles["Title"]),
+        Paragraph("Azure Capacity Report" + (" - DEMO" if payload.get("isDemo") else ""), styles["Title"]),
         Paragraph("Subscription: " + escape(str(payload.get("subscriptionId") or "N/A")), styles["Normal"]),
         Paragraph("Region: " + escape(str(payload.get("region") or "N/A")), styles["Normal"]),
         Paragraph("Generated: " + datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), styles["Normal"]),
@@ -51,6 +51,11 @@ def make_pdf(df, summary, payload):
         Paragraph("Average utilization: {}%".format(summary["averageUtilizationPercent"]), styles["Normal"]),
         Spacer(1, 14),
     ]
+    if payload.get("isDemo"):
+        story.insert(1, Paragraph(
+            "<b>DEMO DATA - SIMULATED VALUES, NOT LIVE AZURE QUOTAS.</b>",
+            styles["Normal"]
+        ))
     if len(df):
         top = df.head(12).iloc[::-1]
         fig, ax = plt.subplots(figsize=(7, 3.8))
